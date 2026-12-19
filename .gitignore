@@ -1,0 +1,20 @@
+# Leica's firmware is copyrighted: never commit it, or anything extracted from it
+*.upd
+*.pwad
+firmware/
+
+# Calibration chip copies and defect tables contain serial numbers and camera-specific data
+*.bin
+*.BIN
+
+# Your photos
+*.dng
+*.DNG
+
+# Brainstorming mockups, build output, Python caches
+.superpowers/
+build/
+dist/
+__pycache__/
+*.pyc
+.venv/
