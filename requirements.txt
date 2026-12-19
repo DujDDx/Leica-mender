@@ -1,0 +1,6 @@
+# Leica-mender runtime dependencies, pinned.  Install only from PyPI:
+#   python3 -m pip install -r requirements.txt
+# Release builds use a hash-locked copy of this file (pip --require-hashes), made when the installers are built.
+numpy==2.2.6        # detection, DNG decoding
+pywebview==6.2.1    # the desktop window (system web view); not needed for --browser
+pyusb==1.3.1        # USB/PTP; also needs the libusb library (see docs/user-guide.md, section 9)

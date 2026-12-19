@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leica-mender</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span id="brand">Leica-mender</span><span class="ver" id="ver"></span></div>
+  <div class="status" id="status"></div>
+  <div class="right">
+    <select id="camera" class="hidden"></select>
+    <div class="seg" id="mode"><button data-mode="guided"></button><button data-mode="expert"></button></div>
+    <button id="lang">EN</button>
+  </div>
+</header>
+<main id="main"></main>
+<div id="modal" class="modal hidden"></div>
+<div id="toast"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
