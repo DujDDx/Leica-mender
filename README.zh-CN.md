@@ -43,7 +43,6 @@ python3 -m m9mender
 - [用户手册](docs/user-guide.zh-CN.md) · [User guide](docs/user-guide.md)
 - [技术文档](docs/technical.zh-CN.md)：格式、写入流程、威胁模型、未验证的地方
 - [开发文档](docs/developer.zh-CN.md)：环境、测试、模拟器、修改规则
-- 最初的设计文档：[docs/superpowers/specs/](docs/superpowers/specs/2026-12-18-m9-defect-mender-design.md)
 
 支持写入的机型：M9、M9-P、M-E（Typ 220），固件 1.202、1.210 或 1.216。M Monochrom 目前只能查看。
 

@@ -46,7 +46,6 @@ python3 -m m9mender
 - [User guide](docs/user-guide.md) · [用户手册](docs/user-guide.zh-CN.md)
 - [Technical documentation](docs/technical.md): formats, write procedures, threat model, what is not verified
 - [Developer guide](docs/developer.md): setup, tests, the simulator, rules for changes
-- The original design (Chinese): [docs/superpowers/specs/](docs/superpowers/specs/2026-12-18-m9-defect-mender-design.md)
 
 Supported for writing: M9, M9-P and M-E (Typ 220) with firmware 1.202, 1.210 or 1.216. The M Monochrom is view-only for now.
 
