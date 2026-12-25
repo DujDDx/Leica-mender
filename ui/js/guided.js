@@ -219,7 +219,7 @@ function writeSD(page, battery) {
       const r = await act('sd_collect_write', [st.back.id, heard.checked], t('busy.read'));
       if (r) {
         S.sum = r;
-        toast(r.write ? t('g.write.recorded') : t('g.write.not_recorded'), !r.write);
+        toast(t({ write: 'g.write.recorded', rollback: 'x.rolled_back' }[r.recorded] || 'g.write.not_recorded'), !r.recorded);
         S.step = null; render();
       }
     } }, t('g.write.collect'))));

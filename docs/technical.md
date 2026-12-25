@@ -185,7 +185,7 @@ They are fixed. Nothing the user types goes into them. CRLF line ends, ASCII, up
 7. **Clean up.** AppleDouble files beside ours (`._EEPROM.BIN` etc.) are removed. The label is set (`M9BACKUP`, `M9W` + last 5 characters of the CCD number, `M9R` + the same for rollback).
 8. **Eject** through the system. Only after a successful eject does the interface say the card can be removed.
 
-**If any step fails, the command file is removed** (and that removal is flushed too) before the error is reported.
+**If step 5, 6 or the clean-up fails, the command file is removed** (and that removal is flushed too) before the error is reported. If it cannot be removed because the card is gone or unmounted, the error is `sd.undo`: the card may hold a command file that was not checked, and the user is told not to put it into any camera.
 
 Flushing and uncached reading per system:
 
@@ -210,11 +210,12 @@ The only command files that can be on a card are ours with complete data, becaus
 
 ### 6.5 Collecting a card (`write/sdcard.collect`)
 
-1. The command file is removed first and the removal flushed.
-2. Backup card: `EEPROM.BIN` is read uncached, checked as a chip and returned. Write card: it is compared with what was written.
-3. Our files are moved into `M9M_OLD/<time>/` and the card is ejected.
+1. The command file tells which card it is. A write card is never taken for a backup card (it holds the expected data itself, so it would "verify" a camera that was never read), nor the other way round; the wrong card is refused and left unchanged.
+2. The command file is removed and the removal flushed.
+3. Backup card: `EEPROM.BIN` is read uncached, checked as a chip and returned. Write card: it is compared with what was written.
+4. Our files are moved into `M9M_OLD/<time>/` and the card is ejected.
 
-A write is recorded in the workspace only if the user confirms having heard the tune. Verification is a separate backup card whose `EEPROM.BIN` must be identical to the write package (for a USB write: its CCDDATA must be identical to the package).
+A write is recorded in the workspace only if the user confirms having heard the tune. Verification is a separate backup card whose `EEPROM.BIN` must be identical to the write package (for a USB write: its CCDDATA must be identical to the package; after a rollback: identical to the baseline). A copy with another CCD number is refused for verification.
 
 ### 6.6 Notes from the simulator
 
@@ -251,8 +252,9 @@ The contents are not checked by the camera. A power loss before step 3 brings ba
 
 1. **Preflight.** DeviceInfo: a supported model and firmware (1.202, 1.210, 1.216); the serial number must match the workspace's if known. Read CCDDATA twice; both reads must agree, and it must be byte for byte a CCDDATA the workspace knows (from the baseline backup or a recorded write). Otherwise `usb.baseline`: the camera's state is not what the package was built from.
 2. **Write** once with 0x9109 type 5/7.
-3. **Read back** twice and compare with what was written.
-4. **After a restart** (`usb_verify`): connect again, read back, compare.
+3. **Wait** up to 180 s for the answer: the camera answers only after it has erased and rewritten the chip, and how long a real one takes is not known. If no answer comes, or the read-back fails, the error is `usb.uncertain`: nothing more is sent, the write is recorded as not confirmed, and the user is told to leave the camera on for at least 5 minutes before a restart and verification.
+4. **Read back** twice and compare with what was written.
+5. **After a restart** (`usb_verify`): connect again, read back, compare.
 
 A failed write is never retried automatically. Recovery is an SD rollback.
 
@@ -273,8 +275,8 @@ Neither has been tried with a real camera.
 | System cache returns what was meant, not what is on the card | unmount/mount and uncached reads | depends on the card reader honouring flushes |
 | Files made by the system (`._*`, Spotlight, indexers, antivirus) | removal of AppleDouble files; no-index markers on macOS; only our names are checked | other software may still touch the card until it is ejected |
 | Wrong disk | only removable FAT single-partition volumes ≤ 32 GB, never system disks; user selects | a removable disk that looks like a card |
-| Command file left on the card | removed first on collecting; moved away before preparing; removed on every error | a card that is never collected |
-| Wrong camera (SD) | card label; typed confirmation; verification backup compares the whole chip | the user puts the card into another camera anyway |
+| Command file left on the card | removed first on collecting; moved away before preparing; removed if making the card fails | a card that is never collected; a card pulled out before it could be removed (`sd.undo`) |
+| Wrong camera (SD) | card label; typed confirmation; a verification backup **from the right camera** then shows its old data | the user puts the card into another camera anyway. That camera's chip then carries the first one's numbers, so a verification backup from *it* passes |
 | Wrong camera (USB) | serial number check; current CCDDATA must be known to the workspace | none known |
 | Backup of another camera | baseline bound to the CCD number; packages bound to the baseline hash | an imported file from another camera with the same CCD number |
 | Bad table | all firmware limits checked; round trip; only BLEMISH may differ | firmware behaviour outside the analysed code |

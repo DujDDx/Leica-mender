@@ -94,7 +94,7 @@ export default {
   'g.write.heard': '我听到了提示音乐',
   'g.write.collect': '读取写入卡',
   'g.write.recorded': '写入已记录，命令文件已删除。下一步请验证。',
-  'g.write.not_recorded': '命令文件已删除，但没有记录写入（没听到提示音，或卡上的数据不对）。请重新准备写入卡。',
+  'g.write.not_recorded': '命令文件已删除，但没有记录写入（没听到提示音，或卡上的数据不对）。先不要重写：做一次备份，看看芯片的状态。',
   'g.write.usb_title': '直接写机身（USB）',
   'g.write.usb1': '相机菜单里把 USB 模式设为 PTP。',
   'g.write.usb2': '用 USB 线连接电脑，开机。',
@@ -170,10 +170,11 @@ export default {
 
   'busy.card': '正在准备卡：写入、落盘、读回比对、弹出…', 'busy.read': '正在读取卡…', 'busy.check': '正在校验…',
   'busy.frames': '正在读取 DNG…', 'busy.detect': '正在检测，大约需要一分钟…', 'busy.package': '正在生成并核对写入包…',
-  'busy.usb': '正在连接相机…', 'busy.usb_write': '正在写入相机，不要断电或拔线…',
+  'busy.usb': '正在连接相机…', 'busy.usb_write': '正在写入相机，最多可能要几分钟，不要断电或拔线…',
+  'critical.title': '请注意', 'critical.ok': '我明白了', 'x.rolled_back': '回滚已记录，命令文件已删除。请再做一次备份来验证。',
 
   'log.backup': '备份', 'log.frames': '导入暗场', 'log.detect': '检测', 'log.draft': '修改草稿', 'log.draft_reset': '重置草稿',
-  'log.package': '生成写入包', 'log.write': '写入', 'log.verify': '验证', 'log.method': '写入方式', 'log.settings': '设置',
+  'log.package': '生成写入包', 'log.write': '写入', 'log.usb_write_failed': '相机拒绝写入', 'log.verify': '验证', 'log.method': '写入方式', 'log.settings': '设置',
   'log.sd_backup_card': '准备备份卡', 'log.sd_collect': '读取卡', 'log.sd_write_card': '准备写入卡', 'log.rollback': '回滚',
 
   err: {
@@ -211,6 +212,10 @@ export default {
     'sd.readback': '卡上的 {name} 和写入的不一致。', 'sd.unexpected': '卡上有不该有的文件：{names}。', 'sd.missing': '卡上没有 {name}。',
     'sd.eject': '无法弹出卡：{detail}', 'sd.remount': '无法重新挂载卡：{detail}', 'sd.platform': '系统操作失败：{detail}',
     'sd.no_backup': '相机没有往卡上写 EEPROM.BIN。', 'sd.confirm': '确认码不对。',
+    'sd.not_backup_card': '这不是本软件准备的备份卡（没有对应的命令文件）。卡上的内容没有改动。',
+    'sd.not_write_card': '这不是写入卡。卡上的内容没有改动。',
+    'sd.undo': '制作这张卡时出错，而且没能删除卡上的命令文件。不要把这张卡插进任何相机：重新插到电脑上再准备一次，或者在电脑上把它格式化。（{detail}）',
+    'usb.uncertain': '新数据已经发出，但相机没有确认（{detail}）。相机可能还在写芯片：保持开机至少 5 分钟，不要取电池。之后关机再开机，再读回比对。',
     'usb.no_pyusb': 'USB 需要 pyusb 和 libusb。', 'usb.no_camera': '没有找到 PTP 模式的相机。',
     'usb.busy': '相机正被别的程序占用（{detail}）。macOS 上请关掉"照片"和"图像捕捉"。',
     'usb.refused': '拒绝操作 {op}：只允许读写坏点数据（类型 5/7）。', 'usb.response': '{op} 失败：{response}。',

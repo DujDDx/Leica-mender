@@ -71,6 +71,10 @@ MESSAGES = {
     'sd.platform': 'This operation is not available on this system: {detail}',
     'sd.no_backup': 'The camera has not written EEPROM.BIN to the card.',
     'sd.confirm': 'The confirmation does not match.',
+    'sd.not_backup_card': 'This is not a backup card made by this software (no matching command file). Nothing on it was changed.',
+    'sd.not_write_card': 'This is not the write card. Nothing on it was changed.',
+    'sd.undo': 'Making the card failed, and the command file could not be removed from it. Do NOT put this card into any camera: '
+               'connect it again and prepare it once more, or format it on the computer. ({detail})',
     # USB
     'usb.no_pyusb': 'pyusb and libusb are needed for USB.',
     'usb.no_camera': 'No camera in PTP mode was found.',
@@ -79,6 +83,8 @@ MESSAGES = {
     'usb.response': '{op} failed: {response}.',
     'usb.readback': 'The camera answered with other data than were written.',
     'usb.baseline': 'The defect data in the camera differ from the backup: make a new backup first.',
+    'usb.uncertain': 'The new data were sent, but the camera did not confirm them ({detail}). It may still be writing its chip: leave it '
+                     'switched on for at least 5 minutes, do not remove the battery. Then switch it off and on and read back to verify.',
     'usb.protocol': 'USB protocol error: {detail}',
     # DNG frames
     'dng.read': 'The file {name} could not be read as a DNG: {detail}',

@@ -188,7 +188,7 @@ When all pass, click "Build write package". The software builds the new data and
 1. Switch the camera on, set its USB mode to PTP in the menu and connect it.
 2. Click "Check camera". The software reads the model, firmware version and serial number and tells you whether the camera can be written.
 3. Click "Write to camera" and type the last 4 characters of the serial number. The software first reads the defect data now in the camera, which must be exactly those of the step 2 backup, or it refuses; then it sends only the new defect data (type 5/7) and reads them back at once.
-4. Do not pull the cable or switch off while writing.
+4. Do not pull the cable or switch off while writing. The software waits up to 3 minutes. **If it says the camera did not confirm, the camera may still be writing its chip: leave it switched on for at least 5 minutes and do not remove the battery**, then switch it off and on and read back in step 7.
 
 ### Step 7 · Verify
 
@@ -304,7 +304,7 @@ This only affects the driver for this camera on this computer; nothing in the ca
 
 Rolling back writes the step 2 baseline backup back into the camera.
 
-Expert mode → Write → "Roll back to the baseline" → select a card → "Prepare rollback card". It works exactly like an SD write, with the same confirmation; the card's label is `M9R` and the number. Put it into the camera, wait for the tune, read it back on the computer, then make another backup to verify, as in step 7.
+Expert mode → Write → "Roll back to the baseline" → select a card → "Prepare rollback card". It works exactly like an SD write, with the same confirmation; the card's label is `M9R` and the number. Put it into the camera, wait for the tune, put it back into the computer and click "Read write card". Then, on the same tab under "Read the whole chip back with an SD card", make another backup and click "Read and compare": the software compares it with the baseline.
 
 A rollback restores the **whole chip**, all calibration data included, so a camera written over USB is rolled back by SD card too. This version has no USB rollback.
 
@@ -356,6 +356,10 @@ Imported DNGs are not copied; the software only records their paths and hashes.
 
 - wrong size, wrong CRC, nothing but 0xFF or 0x00: the backup or the chip is damaged;
 - problems in the defect table: it may have been damaged earlier by another tool. Find an older backup.
+
+**"This is not a backup card made by this software", "This is not the write card".** The wrong card was chosen; nothing on it was changed. After using a write card, first click "Read write card" in step 6, then prepare a backup card to verify.
+
+**"The command file could not be removed".** The card was pulled out or disconnected while it was being made. **Do not put this card into any camera.** Connect it again and prepare it once more, or format it on the computer.
 
 **"The confirmation does not match".** The dialog says whether it wants the body serial number or the sensor number. Only letters and digits count.
 

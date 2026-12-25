@@ -89,10 +89,24 @@ class Card(unittest.TestCase):
                 b = FolderBackend(self.card, fail_at=fail_at)
                 try:
                     sdcard.prepare(b, self.vol(b), 'write', self.image, KEY, confirm='2345')
-                except OSError:
-                    pass
-                if 'M9DBGCMD.INI' in self.files():
+                    self.assertEqual(b.calls[-1], 'eject')          # only this failure is no error: the card is good
                     self.assertEqual(self.read('EEPROM.BIN'), self.image)
+                except OSError:
+                    self.assertNotIn('M9DBGCMD.INI', self.files())
+
+    def test_card_gone_before_it_was_checked(self):
+        # unmounted and not mounted again: the command file cannot be removed, so the user must be told
+        class Gone(FolderBackend):
+            def remount(self, vol):
+                os.rename(vol.path, vol.path + '.away')
+                raise MenderError('sd.remount', detail='test')
+        b = Gone(self.card)
+        try:
+            with self.assertRaises(MenderError) as e:
+                sdcard.prepare(b, self.vol(b), 'write', self.image, KEY, confirm='2345')
+        finally:
+            os.rename(self.card + '.away', self.card)
+        self.assertEqual(e.exception.code, 'sd.undo')
 
     def test_readback_difference_removes_command_file(self):
         class Bad(FolderBackend):

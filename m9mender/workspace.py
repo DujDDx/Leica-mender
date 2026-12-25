@@ -265,9 +265,22 @@ class Workspace:
     def record_write(self, package_id, method, **details):
         m, data, _ = self.package(package_id)
         entry = {'package': package_id, 'method': method, 'sha256': m['sha256'], 'time': time.strftime('%Y-%m-%d %H:%M:%S'), **details}
-        self.update(written=self.state().get('written', []) + [entry], verified=None)
+        self.update(written=self.state().get('written', []) + [entry], verified=None, rolled_back=None)
         self.audit.add('write', **entry)
         return entry
+
+    def record_rollback(self, digest):
+        entry = {'sha256': digest, 'time': time.strftime('%Y-%m-%d %H:%M:%S')}
+        self.update(written=[], verified=None, rolled_back=entry)
+        self.audit.add('rollback', **entry)
+
+    def in_camera(self):
+        """(method, data) the camera should hold after the last write or rollback; None if there was none."""
+        st = self.state()
+        if st.get('written'):
+            m, data, _ = self.package(st['written'][-1]['package'])
+            return m['method'], data
+        return ('sd', self.baseline()) if st.get('rolled_back') else None
 
     def record_verify(self, ok, how, **details):
         entry = {'ok': ok, 'how': how, 'time': time.strftime('%Y-%m-%d %H:%M:%S'), **details}
@@ -288,8 +301,8 @@ class Workspace:
             'detect': bool(st.get('detect')),
             'package': bool(st.get('package')) and self._package_ok(st),
             'write': bool(last_write) and last_write.get('package') == st.get('package'),
-            'verify': bool(st.get('verified') and st['verified'].get('ok')),
         }
+        done['verify'] = done['write'] and bool(st.get('verified') and st['verified'].get('ok'))
         out, ok = [], True
         for s in STEPS:
             out.append({'step': s, 'done': done[s], 'available': ok})

@@ -7,11 +7,20 @@ import { renderExpert } from './expert.js';
 // Application state, shared by both modes: one workspace (camera), one draft.
 export const S = { info: null, sum: { workspace: null }, mode: 'guided', step: null, settings: {} };
 
+// Errors the user must act on: they stay on the screen until confirmed.
+const CRITICAL = ['usb.uncertain', 'usb.readback', 'sd.undo'];
+
 // Call the Python side; on failure show the error and return null.
 export async function act(name, args = [], label = null) {
   const p = call(name, ...args);
   const r = label ? await busy(label, p) : await p;
-  if (!r.ok) { toast(errText(r.error), true); return null; }
+  if (!r.ok) {
+    if (CRITICAL.includes(r.error.code)) {
+      await modal(t('critical.title'), h('p', {}, errText(r.error)), [{ label: t('critical.ok'), value: true, kind: 'primary' }]);
+      await refresh();
+    } else toast(errText(r.error), true);
+    return null;
+  }
   return r;
 }
 

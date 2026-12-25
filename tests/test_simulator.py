@@ -51,7 +51,7 @@ class SimTransport:
 
     write_data = write
 
-    def read_container(self):
+    def read_container(self, slow=False):
         import struct
         buf = bytes(self.cam.usb.read(5, 512 * 64, self.timeout))
         if not buf:

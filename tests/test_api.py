@@ -22,6 +22,11 @@ DETECTED = {'camera': {'make': 'Leica', 'model': 'M9 Digital Camera', 'serial': 
             'rows': [], 'row_segments': [], 'clusters': [{'x': 1174, 'y': 2478, 'w': 2, 'h': 2, 'pixels': [[1174, 2478], [1175, 2479]]}]}
 
 
+def open_read(path):
+    with open(path, 'rb') as f:
+        return f.read()
+
+
 class FakeImage:
     def __init__(self, path):
         self.model, self.serial, self.width, self.height = 'M9 Digital Camera', '1234567', 5216, 3472
@@ -74,7 +79,7 @@ class FakeCamera:
             data(blob.ljust(size, b'\xee'))
         self.out.append(struct.pack('<IHHI', 12, 3, 0x2001, tid))
 
-    def read_container(self):
+    def read_container(self, slow=False):
         return self.out.pop(0)
 
     def close(self):
@@ -165,6 +170,77 @@ class GuidedFlow(unittest.TestCase):
         self.assertIn('write', [e['action'] for e in self.ok('audit')['entries']])
         p = self.ok('preview', 3000, 1000, 16)
         self.assertTrue(p['available'] and p['estimate'])
+
+    def write_by_card(self):
+        self.method = 'sd'
+        vid = self.through_package()
+        self.ok('sd_prepare_write', vid, '4567')
+        written = self.camera_runs_card(None)
+        self.ok('sd_collect_write', vid, True)
+        return vid, written
+
+    def test_verify_after_rollback(self):
+        vid, _ = self.write_by_card()
+        self.ok('sd_prepare_write', vid, '4567', True, True)
+        now = self.camera_runs_card(None)
+        self.assertEqual(now, self.image)
+        self.assertEqual(self.ok('sd_collect_write', vid, True)['recorded'], 'rollback')
+        self.ok('sd_prepare_backup', vid)
+        self.camera_runs_card(now)
+        self.assertTrue(self.ok('sd_collect_backup', vid, 'verify')['verify_ok'])
+        self.assertFalse(self.ok('summary')['steps'][-1]['done'])       # nothing of the draft is in the camera
+
+    def test_verify_does_not_take_the_write_card(self):
+        # the write card holds the expected data itself: reading it says nothing about the camera
+        vid, _ = self.write_by_card()
+        self.ok('sd_prepare_write', vid, '4567')
+        self.assertEqual(self.fail('sd_collect_backup', vid, 'verify'), 'sd.not_backup_card')
+        self.assertIsNone(self.ok('summary')['verified'])
+        self.assertIn('M9DBGCMD.INI', os.listdir(self.card))            # untouched
+        self.ok('sd_collect_write', vid, True)
+
+    def test_wrong_card_does_not_end_a_pending_write(self):
+        self.method = 'sd'
+        vid = self.through_package()
+        self.ok('sd_prepare_write', vid, '4567')
+        ours = {n: open_read(os.path.join(self.card, n)) for n in ('M9DBGCMD.INI', 'EEPROM.BIN')}
+        self.ok('sd_prepare_backup', vid)                               # another card in the same reader
+        self.assertEqual(self.fail('sd_collect_write', vid, True), 'sd.not_write_card')
+        for n, d in ours.items():
+            with open(os.path.join(self.card, n), 'wb') as f:
+                f.write(d)
+        self.assertTrue(self.ok('sd_collect_write', vid, True)['write'])
+        self.assertNotIn('M9DBGCMD.INI', os.listdir(self.card))
+
+    def test_verify_with_another_camera(self):
+        vid, _ = self.write_by_card()
+        home = self.ok('summary')['workspace']
+        self.ok('sd_prepare_backup', vid)
+        self.camera_runs_card(chip_image(ccd='SIM0099999'))
+        self.assertEqual(self.fail('sd_collect_backup', vid, 'verify'), 'camera.wrong')
+        s = self.ok('summary')
+        self.assertEqual((s['workspace'], s['verified']), (home, None))
+
+    def test_usb_no_answer_after_the_data_were_sent(self):
+        # the camera may be erasing the chip right now: say so, never send again, let the user verify after a restart
+        self.method = 'usb'
+        self.through_package()
+        real, asked = self.camera.read_container, []
+
+        def silent(slow=False):
+            asked.append(slow)
+            if slow:
+                self.camera.out.clear()
+                raise OSError('timed out')
+            return real()
+        self.camera.read_container = silent
+        self.assertEqual(self.fail('usb_write', '4567'), 'usb.uncertain')
+        self.assertEqual(len(self.camera.writes), 1)
+        self.assertTrue(asked[-1])                                      # not even CloseSession afterwards
+        self.assertFalse(self.ok('summary')['written'][-1]['confirmed'])
+        self.assertIn('write', [e['action'] for e in self.ok('audit')['entries']])
+        self.camera.read_container = real
+        self.assertTrue(self.ok('usb_verify')['result']['ok'])
 
     def test_usb(self):
         self.method = 'usb'

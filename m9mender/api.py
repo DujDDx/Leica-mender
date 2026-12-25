@@ -160,7 +160,7 @@ class Api:
         out = {'workspace': ws.id, 'path': ws.path, 'identity': st.get('identity'), 'method': st.get('method'),
                'body_serial': st.get('body_serial'), 'backups': st.get('backups', []), 'baseline': st.get('baseline'),
                'frames': st.get('frames'), 'steps': ws.steps(), 'written': st.get('written', []),
-               'verified': st.get('verified'), 'package': None, 'draft': None, 'detection': None,
+               'verified': st.get('verified'), 'rolled_back': st.get('rolled_back'), 'package': None, 'draft': None, 'detection': None,
                'confirm_with': 'body' if st.get('body_serial') else 'ccd',
                'card_label': sdcard.label_for('write', (st.get('identity') or {}).get('key', ''))}
         if st.get('baseline'):
@@ -227,22 +227,25 @@ class Api:
     @endpoint(mutating=True)
     def sd_collect_backup(self, vid, purpose='backup'):
         """The backup card came back.  purpose 'verify': compare with what was written last."""
+        verify = purpose == 'verify'
+        should = self._ws().in_camera() if verify else None
+        if verify and not should:
+            raise MenderError('app.argument', detail='nothing was written yet')
         r = sdcard.collect(self._backend, self._volume(vid))
         data = r.pop('data')
         if not r['ok']:
             if self._workspace:
                 self._workspace.audit.add('sd_collect', ok=False, error=r['error'], sha256=r['sha256'])
             raise MenderError(r['error']['code'], **r['error']['params'])
-        out = self._take_backup(data, 'sd card' if purpose == 'backup' else 'sd card (verify)')
-        if purpose == 'verify':
-            st = self._workspace.state()
-            last = (st.get('written') or [None])[-1]
-            m, pkg, _ = self._workspace.package(last['package']) if last else (None, None, None)
-            expected = pkg if m and m['method'] == 'sd' else None
-            if m and m['method'] == 'usb':
-                ok = chip.Chip(data).ccddata == pkg
-            else:
-                ok = expected is not None and data == expected
+        if verify:
+            here, there = self._ws().state()['identity']['key'], r['identity']['key']
+            if there != here:           # keep the copy with its own camera, stay with this one
+                Workspace.from_backup(data, 'sd card', self._home)
+                raise MenderError('camera.wrong', detail=f'{there} / {here}')
+        out = self._take_backup(data, 'sd card (verify)' if verify else 'sd card')
+        if verify:
+            method, want = should
+            ok = (chip.Chip(data).ccddata if method == 'usb' else data) == want
             self._workspace.record_verify(ok, 'sd backup card', sha256=hashlib.sha256(data).hexdigest())
             out = {**out, **self._summary(), 'verify_ok': ok}
         return {**out, 'report': r}
@@ -278,12 +281,13 @@ class Api:
         entry = None
         if tune_heard and r['ok']:
             if card['rollback']:
-                ws.audit.add('rollback', sha256=card['sha256'])
-                ws.update(written=[], verified=None)
+                ws.record_rollback(card['sha256'])
             else:
                 entry = ws.record_write(card['package'], 'sd', ini_removed=r['ini_removed'])
-        ws.update(card=None)
-        return {'report': r, 'write': entry, **self._summary()}
+        if r['ok']:             # else it was another write card; ours is still out there
+            ws.update(card=None)
+        recorded = ('rollback' if card['rollback'] else 'write') if tune_heard and r['ok'] else None
+        return {'report': r, 'write': entry, 'recorded': recorded, **self._summary()}
 
     # ------------------------------------------------------------ frames and detection
     @endpoint(mutating=True)
@@ -458,12 +462,18 @@ class Api:
         s, t = self._session()
         try:
             facts = usb.write(s, data, table, ws.known_ccddata(), ws.state().get('body_serial'))
+        except MenderError as e:
+            if e.code in ('usb.uncertain', 'usb.readback'):     # the data were sent: record it, so that it can be verified
+                ws.record_write(m['id'], 'usb', confirmed=False, error=e.as_dict())
+            elif e.code == 'usb.response':
+                ws.audit.add('usb_write_failed', package=m['id'], error=e.as_dict())
+            raise
         finally:
             s.close()
             t.close()
         if not ws.state().get('body_serial') and facts.get('serial'):
             ws.update(body_serial=facts['serial'])
-        entry = ws.record_write(m['id'], 'usb', camera={k: facts[k] for k in ('model', 'version', 'serial')})
+        entry = ws.record_write(m['id'], 'usb', confirmed=True, camera={k: facts[k] for k in ('model', 'version', 'serial')})
         return {'camera': facts, 'write': entry, **self._summary()}
 
     @endpoint(mutating=True)

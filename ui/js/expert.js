@@ -190,8 +190,24 @@ const TAB = {
             if (!vol) return toast(t('vol.pick_first'), true);
             const heard = await modal(t('g.write.sd_after'), h('p', {}, t('x.heard_q')), [{ label: t('btn.no'), value: false }, { label: t('btn.yes'), value: true, kind: 'primary' }]);
             const r = await act('sd_collect_write', [vol.id, heard], t('busy.read'));
-            if (r) { S.sum = r; toast(r.write ? t('g.write.recorded') : t('g.write.not_recorded'), !r.write); }
+            if (r) {
+              S.sum = r;
+              toast(t({ write: 'g.write.recorded', rollback: 'x.rolled_back' }[r.recorded] || 'g.write.not_recorded'), !r.recorded);
+              TAB.write(body);
+            }
           } }, t('g.write.collect'))),
+        h('h3', {}, t('g.verify.sd_title')), h('p', { class: 'muted' }, t('g.verify.sd_intro')),
+        h('div', { class: 'row' },
+          h('button', { onclick: async () => {
+            if (!vol) return toast(t('vol.pick_first'), true);
+            const r = await act('sd_prepare_backup', [vol.id], t('busy.card'));
+            if (r) toast(r.report.ejected ? t('g.card_ready_ejected') : t('g.card_ready_not_ejected'), !r.report.ejected);
+          } }, t('g.backup.prepare')),
+          h('button', { disabled: !(sum.written || []).length && !sum.rolled_back, onclick: async () => {
+            if (!vol) return toast(t('vol.pick_first'), true);
+            const r = await act('sd_collect_backup', [vol.id, 'verify'], t('busy.read'));
+            if (r) { S.sum = r; toast(r.verify_ok ? t('g.verify.ok') : t('g.verify.bad'), !r.verify_ok); }
+          } }, t('g.verify.compare'))),
         h('h3', {}, t('x.rollback')), h('p', { class: 'muted' }, t('x.rollback_note'), ' ', h('code', {}, 'ep e 0 0 · ep l 0 0')),
         h('button', { class: 'danger', onclick: async () => {
           if (!vol) return toast(t('vol.pick_first'), true);

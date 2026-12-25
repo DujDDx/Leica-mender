@@ -94,7 +94,7 @@ export default {
   'g.write.heard': 'I heard the tune',
   'g.write.collect': 'Read write card',
   'g.write.recorded': 'Write recorded, command file deleted. Please verify next.',
-  'g.write.not_recorded': 'Command file deleted, but no write recorded (no tune, or the data on the card were wrong). Prepare the write card again.',
+  'g.write.not_recorded': 'Command file deleted, but no write recorded (no tune, or the data on the card were wrong). Do not write again yet: make a backup first to see the state of the chip.',
   'g.write.usb_title': 'Direct to camera (USB)',
   'g.write.usb1': 'In the camera menu set the USB mode to PTP.',
   'g.write.usb2': 'Connect the USB cable and switch the camera on.',
@@ -170,9 +170,10 @@ export default {
 
   'busy.card': 'Preparing the card: write, flush, read back, eject…', 'busy.read': 'Reading the card…', 'busy.check': 'Checking…',
   'busy.frames': 'Reading DNGs…', 'busy.detect': 'Detecting, about a minute…', 'busy.package': 'Building and checking the write package…',
-  'busy.usb': 'Connecting to the camera…', 'busy.usb_write': 'Writing to the camera; do not cut the power or pull the cable…',
+  'busy.usb': 'Connecting to the camera…', 'busy.usb_write': 'Writing to the camera, this can take a few minutes; do not cut the power or pull the cable…',
+  'critical.title': 'Please note', 'critical.ok': 'I understand', 'x.rolled_back': 'Rollback recorded, command file deleted. Make another backup to verify it.',
 
   'log.backup': 'backup', 'log.frames': 'frames imported', 'log.detect': 'detection', 'log.draft': 'draft changed', 'log.draft_reset': 'draft reset',
-  'log.package': 'package built', 'log.write': 'write', 'log.verify': 'verify', 'log.method': 'write method', 'log.settings': 'settings',
+  'log.package': 'package built', 'log.write': 'write', 'log.usb_write_failed': 'write refused by the camera', 'log.verify': 'verify', 'log.method': 'write method', 'log.settings': 'settings',
   'log.sd_backup_card': 'backup card', 'log.sd_collect': 'card read', 'log.sd_write_card': 'write card', 'log.rollback': 'rollback',
 };

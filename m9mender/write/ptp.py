@@ -23,6 +23,9 @@ RESPONSES = {0x2001: 'OK', 0x2002: 'GeneralError', 0x2003: 'SessionNotOpen', 0x2
              0x2019: 'DeviceBusy', 0x201D: 'InvalidParameter', 0x201E: 'SessionAlreadyOpen',
              0x8E12: 'wrong size', 0x8E14: 'not supported', 0x8E20: 'failed or no data'}
 LEICA_VID = 0x1A98
+# The camera answers 0x9109 only after it has erased and rewritten its chip.  How long a real one takes is not known; the
+# firmware itself waits up to 6.5 s for each erase or write command.  Giving up early would invite the user to pull the plug.
+SLOW_MS = 180000
 
 
 def pack_command(code, tid, params=()):
@@ -76,7 +79,7 @@ class Session:
             self.tid += 1
         got = b''
         while True:
-            kind, rcode, _, payload = parse_container(self.t.read_container())
+            kind, rcode, _, payload = parse_container(self.t.read_container(slow=code == VENDOR_WRITE))
             if kind == DATA:
                 got += payload
             elif kind == RESPONSE:
@@ -143,7 +146,11 @@ class Session:
             raise MenderError('usb.refused', op='0x9109 (not a CCDDATA archive)')
         if pwad.end_of_data(data) != len(data):
             raise MenderError('usb.refused', op='0x9109 (data after the archive)')
-        rc, _ = self._send(VENDOR_WRITE, [len(data), *WRITABLE], data)
+        try:
+            rc, _ = self._send(VENDOR_WRITE, [len(data), *WRITABLE], data)
+        except Exception as e:
+            self.open_ = False          # leave a camera alone that may be writing: not even CloseSession
+            raise MenderError('usb.uncertain', detail=str(e)) from e
         if rc != OK:
             raise MenderError('usb.response', op='0x9109', response=RESPONSES.get(rc, hex(rc)))
 
@@ -198,11 +205,11 @@ class LibusbTransport:
         if len(data) % self.ep_out.wMaxPacketSize == 0:
             self.ep_out.write(b'', self.timeout)        # zero-length packet ends the transfer
 
-    def read_container(self):
-        size = max(self.packet, 512) * 64
-        buf = bytes(self.ep_in.read(size, self.timeout))
+    def read_container(self, slow=False):
+        size, timeout = max(self.packet, 512) * 64, SLOW_MS if slow else self.timeout
+        buf = bytes(self.ep_in.read(size, timeout))
         if not buf:
-            buf = bytes(self.ep_in.read(size, self.timeout))
+            buf = bytes(self.ep_in.read(size, timeout))
         if len(buf) < 12:
             raise MenderError('usb.protocol', detail=f'short read ({len(buf)} bytes)')
         length = struct.unpack_from('<I', buf, 0)[0]

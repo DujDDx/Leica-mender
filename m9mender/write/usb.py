@@ -38,7 +38,10 @@ def write(session, new_ccddata: bytes, table: bytes, known_ccddata, body_serial=
     say('preflight', facts)
     session.write_ccddata(new_ccddata)
     say('written', {'bytes': len(new_ccddata)})
-    ccd, in_use = session.read_ccddata()
+    try:
+        ccd, in_use = session.read_ccddata()
+    except Exception as e:
+        raise MenderError('usb.uncertain', detail=str(e)) from e
     if ccd != new_ccddata or in_use != table:
         raise MenderError('usb.readback')
     say('readback', {'ok': True})

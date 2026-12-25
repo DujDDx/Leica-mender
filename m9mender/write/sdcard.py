@@ -181,9 +181,9 @@ def prepare(backend, vol, kind, data=None, identity_key='', confirm=None, song=T
     backend.prepare_volume(run.vol)
     if data is not None:
         run.write_file(DATA, DATA_TMP, data)
-    run.write_file(INI, INI_TMP, ini)       # last
     expected = {INI: ini, **({DATA: data} if data is not None else {})}
     try:
+        run.write_file(INI, INI_TMP, ini)       # last
         run.remount()
         for name, want in expected.items():
             got = run.read(name)
@@ -197,14 +197,16 @@ def prepare(backend, vol, kind, data=None, identity_key='', confirm=None, song=T
         left = [n for n in (INI_TMP, DATA_TMP) if _find(run.vol.path, n)]
         if left:
             raise MenderError('sd.unexpected', names=', '.join(left))
-    except BaseException:
+        run.clean_junk(list(OURS))
+    except BaseException as e:
         try:
             run.remove(INI)             # never leave a command file that was not checked
             run.step('undo', removed=INI)
-        except OSError as e:
-            run.step('undo', failed=str(e))
+        except OSError as undo:         # the card is gone or unmounted: only the user can deal with it now
+            run.step('undo', failed=str(undo))
+            if isinstance(e, Exception):
+                raise MenderError('sd.undo', detail=str(e)) from e
         raise
-    run.clean_junk(list(OURS))
     labelled = False
     if label:
         labelled = backend.set_label(run.vol, label_for(kind, identity_key))
@@ -232,10 +234,17 @@ def collect(backend, vol, expected=None, eject=True, progress=None) -> dict:
     """After the camera has run the card: remove the command file at once, then take what the camera left.
 
     expected=None: a backup card; returns the chip copy the camera wrote ('data'), checked.
-    expected=bytes: a write card; the image on the card is compared with it (it should not have changed)."""
+    expected=bytes: a write card; the image on the card is compared with it (it should not have changed).
+
+    The command file tells which card this is.  Another card is refused and left as it is: a write card holds the
+    expected data itself, so taking it for a backup card would "verify" a camera that was never read."""
     run = Run(backend, vol, progress)
     ini = run.read(INI)
     kind = kind_of_ini(ini) if ini is not None else None
+    if expected is None and kind != 'backup':
+        raise MenderError('sd.not_backup_card')
+    if expected is not None and ini is not None and kind != 'write':
+        raise MenderError('sd.not_write_card')
     removed = run.remove(INI)
     run.step('remove_ini', removed=removed, kind=kind)
     data = run.read(DATA)
